@@ -174,7 +174,16 @@ export default async function MatchesPage() {
     .sort((a, b) => +new Date(b.match_date) - +new Date(a.match_date));
 
   const isPlayed = (m: any) => m.status === "finalized" || new Date(m.match_date).getTime() <= now;
-  const lastPlayed = played.find(isPlayed) ?? null;
+
+  // Актуальний матч = останній зіграний, поки НЕ закрите голосування по ньому.
+  // Тільки після закриття він іде в архів, а «Минулий» стає наступним зіграним.
+  const votingOpen = matches
+    .filter((m) => !m.is_cancelled && m.status === "voting_open")
+    .sort((a, b) => +new Date(b.match_date) - +new Date(a.match_date));
+  const liveMatch = votingOpen[0] ?? null;
+
+  const lastPlayed = liveMatch ?? played.find(isPlayed) ?? null;
+  const lastPlayedIsLive = Boolean(liveMatch);
   const playedRest = played.filter((m) => m.id !== lastPlayed?.id);
 
   // Скільки матчів у кожному майбутньому місяці — для заголовків-груп.
@@ -237,10 +246,26 @@ export default async function MatchesPage() {
           {lastPlayed && (
             <section>
               <div className="flex items-baseline justify-between gap-3 mb-3">
-                <div className="eyebrow">Минулий матч</div>
+                <div className="eyebrow flex items-center gap-2">
+                  Минулий матч
+                  {lastPlayedIsLive && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gold/15 px-2 py-0.5 text-[10px] font-medium text-gold-bright">
+                      <span className="h-1.5 w-1.5 rounded-full bg-gold-bright animate-pulse" />
+                      голосування йде
+                    </span>
+                  )}
+                </div>
                 <MatchDateLine iso={lastPlayed.match_date} />
               </div>
-              <MatchCard match={lastPlayed} isNext={false} teamCrest={teamCrest} />
+              <div
+                className={
+                  lastPlayedIsLive
+                    ? "rounded-xl ring-1 ring-gold/30 shadow-[0_0_20px_rgba(212,175,55,0.18)]"
+                    : undefined
+                }
+              >
+                <MatchCard match={lastPlayed} isNext={false} teamCrest={teamCrest} />
+              </div>
             </section>
           )}
 
