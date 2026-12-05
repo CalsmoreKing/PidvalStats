@@ -186,10 +186,9 @@ export default async function MatchesPage() {
   const lastPlayedIsLive = Boolean(liveMatch);
   const playedRest = played.filter((m) => m.id !== lastPlayed?.id);
 
-  // Заплановані: найдальший місяць угорі, актуальний (місяць наступного матчу)
-  // — розгорнутий нижче, далі решта місяців.
+  // Заплановані: найближчі місяці згори; місяць, у якому найближчий матч, розгорнутий.
   const futureByMonth = Array.from(groupByMonth(futureRest).entries()).sort((a, b) =>
-    a[0] < b[0] ? 1 : -1
+    a[0] < b[0] ? -1 : 1
   );
 
   return (
@@ -200,7 +199,26 @@ export default async function MatchesPage() {
         <p className="text-sm text-muted">Ще немає жодного матчу.</p>
       ) : (
         <div className="flex flex-col gap-10">
-          {/* 1. ЗАПЛАНОВАНІ — найдальший місяць угорі, актуальний розгорнутий */}
+          {/* 2. НАСТУПНИЙ МАТЧ — тільки якщо він є */}
+          {nextMatch && (
+            <section>
+              <div className="flex items-baseline justify-between gap-3 mb-3">
+                <div className="eyebrow">Наступний матч</div>
+                <MatchDateLine iso={nextMatch.match_date} />
+              </div>
+              <div className="relative">
+                <div
+                  className="absolute -inset-px rounded-xl bg-gradient-to-br from-yellow-400/30 via-transparent to-transparent blur-[2px]"
+                  aria-hidden
+                />
+                <div className="relative">
+                  <MatchCard match={nextMatch} isNext teamCrest={teamCrest} />
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* 1. ЗАПЛАНОВАНІ — найближчі місяці згори, місяць наступного матчу розгорнутий */}
           {futureRest.length > 0 && (
             <section>
               <div className="flex items-baseline justify-between gap-3 mb-3">
@@ -225,25 +243,6 @@ export default async function MatchesPage() {
                       ))}
                   </MonthAccordion>
                 ))}
-              </div>
-            </section>
-          )}
-
-          {/* 2. НАСТУПНИЙ МАТЧ — тільки якщо він є */}
-          {nextMatch && (
-            <section>
-              <div className="flex items-baseline justify-between gap-3 mb-3">
-                <div className="eyebrow">Наступний матч</div>
-                <MatchDateLine iso={nextMatch.match_date} />
-              </div>
-              <div className="relative">
-                <div
-                  className="absolute -inset-px rounded-xl bg-gradient-to-br from-yellow-400/30 via-transparent to-transparent blur-[2px]"
-                  aria-hidden
-                />
-                <div className="relative">
-                  <MatchCard match={nextMatch} isNext teamCrest={teamCrest} />
-                </div>
               </div>
             </section>
           )}
