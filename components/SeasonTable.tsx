@@ -45,8 +45,8 @@ const columns: { key: SortKey; label: string; accent?: boolean }[] = [
   { key: "minutes_avg", label: "Хв/матч" },
   { key: "goals", label: "Голи", accent: true },
   { key: "assists", label: "Асисти", accent: true },
-  { key: "votes", label: "Голоси" },
   { key: "winrate", label: "Вінрейт" },
+  { key: "votes", label: "Голоси" },
   { key: "season_rating", label: "Рейтинг" },
 ];
 
@@ -256,7 +256,7 @@ export default function SeasonTable({
       on ? "bg-panel-raised border-gold/40 text-gold-bright" : "border-white/10 text-muted hover:border-white/25"
     }`;
   const chip = (on: boolean) =>
-    `px-3 py-1 rounded-full text-xs border transition-colors duration-150 ${
+    `px-2.5 py-1 rounded-full text-xs border transition-colors duration-150 ${
       on ? "bg-panel-raised border-gold/40 text-gold-bright" : "border-white/10 text-muted hover:border-white/25"
     }`;
 
@@ -340,16 +340,21 @@ export default function SeasonTable({
         </div>
 
         {/* Місяці */}
+        {/* Місяців може стати багато — тоді кожен звужується, ряд лишається в один рядок */}
         {availableMonths.length > 1 && (
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="eyebrow mr-1">Місяць</span>
-            <button onClick={() => setMonths(new Set())} className={chip(activeMonths.size === 0)}>
+          <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto min-w-0">
+            <span className="eyebrow mr-1 shrink-0">Місяць</span>
+            <button onClick={() => setMonths(new Set())} className={`${chip(activeMonths.size === 0)} shrink-0`}>
               Усі
             </button>
-            {availableMonths.map((m) => {
+            {[...availableMonths].reverse().map((m) => {
               const [y, mm] = m.split("-");
               return (
-                <button key={m} onClick={() => toggle(setMonths, m)} className={chip(activeMonths.has(m))}>
+                <button
+                  key={m}
+                  onClick={() => toggle(setMonths, m)}
+                  className={`${chip(activeMonths.has(m))} shrink min-w-0 truncate`}
+                >
                   {MONTHS[Number(mm) - 1]}
                   {multiYear ? ` ${y}` : ""}
                 </button>
@@ -438,15 +443,10 @@ export default function SeasonTable({
                     </span>
                   </td>
                   <td className="px-2 sm:px-5 py-3 sm:py-4 text-right font-utility text-champagne/90">{p.assists}</td>
-                  <td className="px-2 sm:px-5 py-3 sm:py-4 text-right font-utility text-muted">{p.votes}</td>
-                  <td className="px-2 sm:px-5 py-3 sm:py-4 text-right font-utility">
-                    <span
-                      className="tabular-nums"
-                      style={{ color: p.winrate >= 60 ? "#5FD08A" : p.winrate <= 35 ? "#E07272" : undefined }}
-                    >
-                      {p.winrate}%
-                    </span>
+                  <td className="px-2 sm:px-5 py-3 sm:py-4 text-right font-utility text-muted tabular-nums">
+                    {p.winrate}%
                   </td>
+                  <td className="px-2 sm:px-5 py-3 sm:py-4 text-right font-utility text-muted">{p.votes}</td>
                   <td className="px-2 sm:px-5 py-3 sm:py-4 text-right">
                     <span className="relative inline-flex">
                       {rc ? (

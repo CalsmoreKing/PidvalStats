@@ -186,8 +186,11 @@ export default async function MatchesPage() {
   const lastPlayedIsLive = Boolean(liveMatch);
   const playedRest = played.filter((m) => m.id !== lastPlayed?.id);
 
-  // Скільки матчів у кожному майбутньому місяці — для заголовків-груп.
-  const futureByMonth = groupByMonth(futureRest);
+  // Заплановані: найдальший місяць угорі, актуальний (місяць наступного матчу)
+  // — розгорнутий нижче, далі решта місяців.
+  const futureByMonth = Array.from(groupByMonth(futureRest).entries()).sort((a, b) =>
+    a[0] < b[0] ? 1 : -1
+  );
 
   return (
     <div className="px-4 md:px-12 py-8 max-w-4xl mx-auto">
@@ -197,7 +200,36 @@ export default async function MatchesPage() {
         <p className="text-sm text-muted">Ще немає жодного матчу.</p>
       ) : (
         <div className="flex flex-col gap-10">
-          {/* 1. НАСТУПНИЙ МАТЧ — головна картка сторінки */}
+          {/* 1. ЗАПЛАНОВАНІ — найдальший місяць угорі, актуальний розгорнутий */}
+          {futureRest.length > 0 && (
+            <section>
+              <div className="flex items-baseline justify-between gap-3 mb-3">
+                <div className="eyebrow">Заплановані</div>
+                <span className="text-[11px] text-muted">
+                  {futureRest.length} {futureRest.length === 1 ? "матч" : "матчі"}
+                </span>
+              </div>
+              <div className="flex flex-col gap-3">
+                {futureByMonth.map(([key, list]) => (
+                  <MonthAccordion
+                    key={key}
+                    label={formatMonth(key)}
+                    countLabel={`${list.length} ${list.length === 1 ? "матч" : "матчі"}`}
+                    defaultOpen={key === nextMonth}
+                  >
+                    {list
+                      .slice()
+                      .sort((a: any, b: any) => +new Date(a.match_date) - +new Date(b.match_date))
+                      .map((m: any) => (
+                        <MatchCard key={m.id} match={m} isNext={m.id === nextMatch?.id} teamCrest={teamCrest} />
+                      ))}
+                  </MonthAccordion>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 2. НАСТУПНИЙ МАТЧ — тільки якщо він є */}
           {nextMatch && (
             <section>
               <div className="flex items-baseline justify-between gap-3 mb-3">
@@ -216,33 +248,7 @@ export default async function MatchesPage() {
             </section>
           )}
 
-          {/* 2. ЗАПЛАНОВАНІ НА МАЙБУТНЄ — згорнуті по місяцях, місяць наступного відкритий */}
-          {futureRest.length > 0 && (
-            <section>
-              <div className="flex items-baseline justify-between gap-3 mb-3">
-                <div className="eyebrow">Заплановані</div>
-                <span className="text-[11px] text-muted">ще {futureRest.length}</span>
-              </div>
-              <div className="flex flex-col gap-3">
-                {Array.from(futureByMonth.entries()).map(([key, list], i) => (
-                  <MonthAccordion
-                    key={key}
-                    label={formatMonth(key)}
-                    countLabel={`${list.length} ${list.length === 1 ? "матч" : "матчі"}`}
-                    // Відкритий завжди той місяць, у якому найближчий матч;
-                    // якщо в ньому більше немає ігор — перший місяць зі списку.
-                    defaultOpen={key === nextMonth || i === 0}
-                  >
-                    {list.map((m: any) => (
-                      <MatchCard key={m.id} match={m} isNext={false} teamCrest={teamCrest} />
-                    ))}
-                  </MonthAccordion>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* 3. МИНУЛИЙ МАТЧ */}
+          {/* 3. АКТУАЛЬНИЙ / МИНУЛИЙ — тримається, поки не закриється голосування */}
           {lastPlayed && (
             <section>
               <div className="flex items-baseline justify-between gap-3 mb-3">

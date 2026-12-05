@@ -69,53 +69,93 @@ export default async function AdminPage() {
     .select("id, voter_id, is_valid, created_at")
     .order("created_at", { ascending: false });
 
-  // Найближчий майбутній матч — завжди перший у списку (з нього найчастіше
-  // працюють: внести склад, відкрити голосування). Решта — від новіших.
+  // Порядок у списку матчів (зверху вниз):
+  //  1) актуальний матч — спершу той, де йде голосування, далі найближчий майбутній;
+  //  2) майбутні — найближчі першими;
+  //  3) зіграні — найновіші першими.
   const nowTs = Date.now();
+  const isLive = (m: any) => m.status === "voting_open" && !m.is_cancelled;
+  const isUpcoming = (m: any) =>
+    m.status === "scheduled" && !m.is_cancelled && new Date(m.match_date).getTime() > nowTs;
   const orderedMatches = [...matches].sort((a: any, b: any) => {
-    const aNext = a.status === "scheduled" && !a.is_cancelled && new Date(a.match_date).getTime() > nowTs;
-    const bNext = b.status === "scheduled" && !b.is_cancelled && new Date(b.match_date).getTime() > nowTs;
-    if (aNext && bNext) return +new Date(a.match_date) - +new Date(b.match_date);
-    if (aNext) return -1;
-    if (bNext) return 1;
-    return +new Date(b.match_date) - +new Date(a.match_date);
+    const rank = (m: any) => (isLive(m) ? 0 : isUpcoming(m) ? 1 : 2);
+    const ra = rank(a);
+    const rb = rank(b);
+    if (ra !== rb) return ra - rb;
+    if (ra === 2) return +new Date(b.match_date) - +new Date(a.match_date);
+    return +new Date(a.match_date) - +new Date(b.match_date);
   });
-  const nextUpcomingId = orderedMatches.find(
-    (m: any) => m.status === "scheduled" && !m.is_cancelled && new Date(m.match_date).getTime() > nowTs
-  )?.id;
+  // Актуальний = перший у списку; решта зіграних і майбутніх ховається в згортку.
+  const activeMatch = orderedMatches[0] ?? null;
+  const restMatches = orderedMatches.slice(1);
+  const upcomingRest = restMatches.filter((m: any) => isUpcoming(m) || isLive(m));
+  const playedRest = restMatches.filter((m: any) => !isUpcoming(m) && !isLive(m));
 
+  // Склад тягнемо лише для матчів, які справді рендеряться (актуальний +
+  // зіграні розгортаються, але їх все одно треба намалювати), проте БЕЗ
+  // доп-запитів на кожен із сотні запланованих матчів — це і гальмувало
+  // сторінку на 5+ секунд.
+  const needsLineup = orderedMatches.filter((m: any) => isLive(m) || m.status !== "scheduled");
   const [lineups, seasonSlots] = await Promise.all([
-    Promise.all(matches.map((m: any) => getLineupForMatch(m.id))),
+    Promise.all(needsLineup.map((m: any) => getLineupForMatch(m.id))),
     getSeasonSlotCounts(),
   ]);
   const lineupsByMatch = new Map<string, any>();
-  matches.forEach((m: any, i: number) => lineupsByMatch.set(m.id, lineups[i]));
+  needsLineup.forEach((m: any, i: number) => lineupsByMatch.set(m.id, lineups[i]));
+
+  const row = (m: any, open: boolean) => (
+    <MatchAdminRow
+      key={m.id}
+      match={m}
+      roster={roster}
+      existingLineup={lineupsByMatch.get(m.id)}
+      competitions={competitions}
+      referees={referees}
+      coaches={coaches}
+      seasonSlots={seasonSlots}
+      defaultOpen={open}
+    />
+  );
 
   const matchesContent = (
     <>
-      <section className="mb-10">
-        <h2 className="font-display text-xl text-ivory mb-4">Створити матч</h2>
-        <CreateMatchForm competitions={competitions} lastMatch={lastMatch} referees={referees} coaches={coaches} />
+      <section className="mb-8">
+        <details className="rounded-xl border border-white/5 bg-panel/40 px-4 py-3">
+          <summary className="cursor-pointer select-none text-sm text-ivory">Створити матч</summary>
+          <div className="mt-4">
+            <CreateMatchForm competitions={competitions} lastMatch={lastMatch} referees={referees} coaches={coaches} />
+          </div>
+        </details>
       </section>
+
       <section>
-        <h2 className="font-display text-xl text-ivory mb-4">Матчі</h2>
-        <div className="flex flex-col gap-3">
-          {matches.length === 0 && <p className="text-sm text-muted">Матчів ще немає.</p>}
-          {orderedMatches.map((m: any) => (
-            <MatchAdminRow
-              key={m.id}
-              match={m}
-              roster={roster}
-              existingLineup={lineupsByMatch.get(m.id)}
-              competitions={competitions}
-              referees={referees}
-              coaches={coaches}
-              seasonSlots={seasonSlots}
-              defaultOpen={m.id === nextUpcomingId}
-            />
-          ))}
-        </div>
+        <h2 className="font-display text-lg text-ivory mb-3">Актуальний матч</h2>
+        {activeMatch ? row(activeMatch, true) : <p className="text-sm text-muted">Матчів ще немає.</p>}
       </section>
+
+      {upcomingRest.length > 0 && (
+        <section className="mt-8">
+          <details className="rounded-xl border border-white/5 bg-panel/40">
+            <summary className="cursor-pointer select-none px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-sm text-ivory">Майбутні матчі</span>
+              <span className="text-[11px] text-muted">{upcomingRest.length}</span>
+            </summary>
+            <div className="flex flex-col gap-3 px-3 pb-3">{upcomingRest.map((m: any) => row(m, false))}</div>
+          </details>
+        </section>
+      )}
+
+      {playedRest.length > 0 && (
+        <section className="mt-4">
+          <details className="rounded-xl border border-white/5 bg-panel/40">
+            <summary className="cursor-pointer select-none px-4 py-3 flex items-center justify-between gap-3">
+              <span className="text-sm text-ivory">Зіграні матчі</span>
+              <span className="text-[11px] text-muted">{playedRest.length}</span>
+            </summary>
+            <div className="flex flex-col gap-3 px-3 pb-3">{playedRest.map((m: any) => row(m, false))}</div>
+          </details>
+        </section>
+      )}
     </>
   );
 
